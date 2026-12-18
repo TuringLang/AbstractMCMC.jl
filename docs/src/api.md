@@ -139,7 +139,7 @@ AbstractMCMC.AbstractChains
 AbstractMCMC.SamplingOutput
 ```
 
-The following two functions convert `AbstractChains` from and to matrices of samples; `FlatValuesWithNames` is the draw type through which chain packages read any `SamplingOutput`.
+The following two functions convert `AbstractChains` from and to matrices of samples; `ParamsWithStats{<:FlatValuesWithNames}` is the draw type through which chain packages read any `SamplingOutput`.
 
 ```@docs
 AbstractMCMC.to_samples

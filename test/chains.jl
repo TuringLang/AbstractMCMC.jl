@@ -102,5 +102,6 @@ end
     @test collect(pairs(draw)) == [:x => 1.0, :lp => -1.0]
     flat = ParamsWithStats(NamedTuple(), (values=[0.9], names=[:ess]))
     @test collect(pairs(flat)) == [:ess => 0.9]
+    @test isempty(ParamsWithStats(NamedTuple(), (values=Float64[], names=Symbol[])))
 end
 end
