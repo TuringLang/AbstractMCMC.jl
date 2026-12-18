@@ -2,7 +2,7 @@
 
 ## 5.19.0
 
-- Add `FlatValuesWithNames`: `ParamsWithStats{<:FlatValuesWithNames}` is the flat, scalar form through which chain packages read `SamplingOutput` draws of any type; `stats` may also be a `FlatValuesWithNames`, optionally and independently of `params` ([#229](https://github.com/TuringLang/AbstractMCMC.jl/pull/229)).
+- `ParamsWithStats` reads flat draws, whose `params`, `stats` and `extras` may each, independently, be a `(values, names)` `NamedTuple`; chain packages read `SamplingOutput` draws of any type through `to_samples(ParamsWithStats{<:NamedTuple{(:values, :names)}}, output)` ([#229](https://github.com/TuringLang/AbstractMCMC.jl/pull/229)).
 
 ## 5.18.0
 
