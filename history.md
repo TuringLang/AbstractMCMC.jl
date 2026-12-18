@@ -1,5 +1,9 @@
 # History
 
+## 5.19.0
+
+- Add `FlatValuesWithNames`: `ParamsWithStats{<:FlatValuesWithNames}` is the flat, scalar form through which chain packages read `SamplingOutput` draws of any type; `stats` may also be a `FlatValuesWithNames`, optionally and independently of `params` ([#229](https://github.com/TuringLang/AbstractMCMC.jl/pull/229)).
+
 ## 5.18.0
 
 - Selecting draws and chains from `SamplingOutput` preserves the container, iteration indices and chain metadata while sharing sample storage through a view ([#228](https://github.com/TuringLang/AbstractMCMC.jl/pull/228)).

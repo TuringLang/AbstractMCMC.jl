@@ -23,6 +23,8 @@ export MCMCThreads, MCMCDistributed, MCMCSerial
 # Callback API
 export mcmc_callback, ParamsWithStats
 
+VERSION >= v"1.11.0-DEV.469" && eval(Meta.parse("public FlatValuesWithNames"))
+
 """
     AbstractChains
 
@@ -60,6 +62,10 @@ Methods of this function should be implemented with the signature listed above, 
 return a chain of type `T`.
 
 This function is the inverse of [`to_samples`](@ref).
+
+A chain package that reads draws of any type implements this for
+`AbstractMatrix{<:ParamsWithStats{<:FlatValuesWithNames}}`; see
+[`FlatValuesWithNames`](@ref).
 
 In general, it is expected that for `chains::Tchn`, `from_samples(Tchn, to_samples(Tsample,
 chains))` contains data that are equivalent to that in `chains` (although differences in
