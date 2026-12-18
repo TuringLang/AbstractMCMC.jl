@@ -95,10 +95,7 @@ Base.convert(::Type{ConvertedChain}, chain::SamplingOutput) = ConvertedChain(cha
 end
 
 @testset "FlatValuesWithNames" begin
-    T = ParamsWithStats{<:AbstractMCMC.FlatValuesWithNames}
-    hmc = (params=[1.0], param_names=[:x], stats=(lp=-1.0,))
-    draw = only(to_samples(T, SamplingOutput(fill(hmc, 1, 1))))
-    @test draw.params.values === hmc.params && draw.params.names === hmc.param_names
+    draw = ParamsWithStats((values=[1.0], names=[:x]), (lp=-1.0,))
     @test collect(pairs(draw)) == [:x => 1.0, :lp => -1.0]
     flat = ParamsWithStats(NamedTuple(), (values=[0.9], names=[:ess]))
     @test collect(pairs(flat)) == [:ess => 0.9]

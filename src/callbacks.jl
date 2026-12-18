@@ -274,24 +274,22 @@ a `NamedTuple` of `Real` or `missing` values or, optionally and independently of
 parameter, then for each statistic, flat or not, then the `extras` pairs.
 
 A package supports its draw type `D` by defining
-`Base.convert(::Type{ParamsWithStats{<:FlatValuesWithNames}}, draw::D)`; draws of this
-type, and `(params, param_names, stats)` named tuples with vector `params`, need none. A
-chain package flattens a [`SamplingOutput`](@ref) with
+`Base.convert(::Type{ParamsWithStats{<:FlatValuesWithNames}}, draw::D)`; draws already of
+this type need none. A chain package flattens a [`SamplingOutput`](@ref) with
 `to_samples(ParamsWithStats{<:FlatValuesWithNames}, output)` and implements `from_samples`
 for `AbstractMatrix{<:ParamsWithStats{<:FlatValuesWithNames}}`.
 
 # Examples
 
 ```jldoctest
-julia> draw = (params=[0.5, 1.0], param_names=[:x, :y], stats=(lp=-1.2,));
-
-julia> output = SamplingOutput(reshape([draw], 1, 1));
+julia> draw = ParamsWithStats((values=[0.5, 1.0], names=[:x, :y]), (lp=-1.2,));
 
 julia> T = ParamsWithStats{<:AbstractMCMC.FlatValuesWithNames};
 
-julia> flat = only(AbstractMCMC.to_samples(T, output));
+julia> only(AbstractMCMC.to_samples(T, SamplingOutput(fill(draw, 1, 1)))) === draw
+true
 
-julia> collect(pairs(flat))
+julia> collect(pairs(draw))
 3-element Vector{Pair{Symbol, Float64}}:
   :x => 0.5
   :y => 1.0
@@ -304,16 +302,6 @@ const FlatValuesWithNames = NamedTuple{
 
 _named_pairs(x::FlatValuesWithNames) = Iterators.map(Pair, x.names, x.values)
 _named_pairs(x) = pairs(x)
-
-function Base.convert(
-    ::Type{ParamsWithStats{<:FlatValuesWithNames}},
-    draw::NamedTuple{
-        (:params, :param_names, :stats),
-        <:Tuple{AbstractVector{<:Real},AbstractVector{Symbol},NamedTuple},
-    },
-)
-    return ParamsWithStats((values=draw.params, names=draw.param_names), draw.stats, (;))
-end
 
 #################################
 ### Unified mcmc_callback API ###
