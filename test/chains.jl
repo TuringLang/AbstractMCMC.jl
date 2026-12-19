@@ -12,6 +12,7 @@ struct ConvertedChain{C<:SamplingOutput} <: AbstractMCMC.AbstractChains
     chain::C
 end
 Base.convert(::Type{ConvertedChain}, chain::SamplingOutput) = ConvertedChain(chain)
+struct Tag end
 
 @testset "SamplingOutput" begin
     opts = (; discard_initial=2, thinning=3, save_state=true, progress=false)
@@ -22,7 +23,7 @@ Base.convert(::Type{ConvertedChain}, chain::SamplingOutput) = ConvertedChain(cha
     @test to_samples(NamedTuple, chain) isa Matrix{NamedTuple}
     @test to_samples(NamedTuple, chain) == samples
     @test to_samples(Float64, SamplingOutput(ones(Int, 1, 1))) isa Matrix{Float64}
-    @test from_samples(SamplingOutput, samples).samples === samples
+    @test (@inferred from_samples(SamplingOutput, samples)).samples === samples
     @test from_samples(typeof(chain), to_samples(NamedTuple, chain)) isa typeof(chain)
     @test from_samples(typeof(chain), samples).samples === samples
     @test from_samples(SamplingOutput{Float64}, ones(Int, 1, 1)) isa SamplingOutput{Float64}
@@ -74,6 +75,24 @@ Base.convert(::Type{ConvertedChain}, chain::SamplingOutput) = ConvertedChain(cha
         @test all(ismissing, chain.sampling_stats)
         draws === matrix && @test chain.samples === matrix
     end
+    Tagged = SamplingOutput{
+        T,I,S,L,A,Tag
+    } where {
+        T,
+        I<:AbstractVector{<:Integer},
+        S<:Union{AbstractMCMC.SamplingStats,Missing},
+        L,
+        A<:AbstractMatrix{T},
+    }
+    tagged = sample(Xoshiro(1), Model(), Sampler(), 3; chain_type=Tagged, opts...)
+    @test tagged isa Tagged
+    @test startswith(sprint(show, MIME"text/plain"(), tagged), "SamplingOutput ($Tag):")
+    @test tagged[1:2, 1] isa Tagged
+    @test chainscat(tagged, tagged) isa Tagged
+    @test_throws ArgumentError chainscat(
+        tagged, SamplingOutput(tagged.samples, tagged; tag=Nothing)
+    )
+    @test all(ismissing, SamplingOutput(fill(0, 3, 1), tagged).sampling_stats)
     @testset "sampling: $ensemble" for ensemble in (nothing, MCMCSerial(), MCMCThreads())
         args = ensemble === nothing ? (3,) : (ensemble, 3, 2)
         chain = sample(
