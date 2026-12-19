@@ -139,7 +139,7 @@ AbstractMCMC.AbstractChains
 AbstractMCMC.SamplingOutput
 ```
 
-The following two functions exist for converting `AbstractChains` from and to matrices of samples.
+The following two functions convert `AbstractChains` from and to matrices of samples; chain packages read any `SamplingOutput` as flat draws, `ParamsWithStats{<:NamedTuple{(:values, :names)}}` (see [`ParamsWithStats`](@ref)).
 
 ```@docs
 AbstractMCMC.to_samples

@@ -93,4 +93,14 @@ Base.convert(::Type{ConvertedChain}, chain::SamplingOutput) = ConvertedChain(cha
         @test_throws ArgumentError chain[[3, 1], :]
     end
 end
+
+@testset "flat draws" begin
+    draw = ParamsWithStats((values=[1.0], names=[:x]), (lp=-1.0,))
+    @test collect(pairs(draw)) == [:x => 1.0, :lp => -1.0]
+    flat = ParamsWithStats(
+        NamedTuple(), (values=[0.9], names=[:ess]), (values=[2.0], names=[:n])
+    )
+    @test collect(pairs(flat)) == [:ess => 0.9, :n => 2.0]
+    @test isempty(ParamsWithStats(NamedTuple(), (values=Float64[], names=Symbol[])))
+end
 end

@@ -1,5 +1,9 @@
 # History
 
+## 5.19.0
+
+- `ParamsWithStats` reads flat draws, whose `params`, `stats` and `extras` may each, independently, be a `(values, names)` `NamedTuple`; chain packages read `SamplingOutput` draws of any type through `to_samples(ParamsWithStats{<:NamedTuple{(:values, :names)}}, output)` ([#229](https://github.com/TuringLang/AbstractMCMC.jl/pull/229)).
+
 ## 5.18.0
 
 - Selecting draws and chains from `SamplingOutput` preserves the container, iteration indices and chain metadata while sharing sample storage through a view ([#228](https://github.com/TuringLang/AbstractMCMC.jl/pull/228)).

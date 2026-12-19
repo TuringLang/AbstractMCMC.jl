@@ -137,6 +137,38 @@ stored as given: the extraction constructors normalize them to `Symbol`-keyed
 - `stats::S`: Statistics as a NamedTuple (e.g., `(lp=...,)`)
 - `extras::E`: Extra diagnostics as a NamedTuple
 
+# Flat draws
+
+A flat draw is a `ParamsWithStats{<:NamedTuple{(:values, :names)}}` whose `params.values`
+is an `AbstractVector{<:Real}` and `params.names` an `AbstractVector{Symbol}` of equal
+length. Names are unique within a draw, may differ between draws, and may be shared by the
+draws of a chain. `stats` and `extras` are each a `NamedTuple` of `Real` or `missing` values
+or, optionally and independently of `params` and of each other, such a `(values, names)`
+`NamedTuple`. `pairs` yields `name => value` for each flat entry.
+
+Chain packages read draws of any type in this form: they call
+`to_samples(ParamsWithStats{<:NamedTuple{(:values, :names)}}, output)` on a
+[`SamplingOutput`](@ref) and implement `from_samples` for
+`AbstractMatrix{<:ParamsWithStats{<:NamedTuple{(:values, :names)}}}`. A draw type `D`
+supports this by defining
+`Base.convert(::Type{ParamsWithStats{<:NamedTuple{(:values, :names)}}}, draw::D)`; flat
+draws need none.
+
+```jldoctest
+julia> draw = ParamsWithStats((values=[0.5, 1.0], names=[:x, :y]), (lp=-1.2,));
+
+julia> T = ParamsWithStats{<:NamedTuple{(:values, :names)}};
+
+julia> only(AbstractMCMC.to_samples(T, SamplingOutput(fill(draw, 1, 1)))) === draw
+true
+
+julia> collect(pairs(draw))
+3-element Vector{Pair{Symbol, Float64}}:
+  :x => 0.5
+  :y => 1.0
+ :lp => -1.2
+```
+
 # Example
 ```julia
 pws = ParamsWithStats(model, sampler, transition, state; params=true, stats=true)
@@ -252,12 +284,19 @@ end
 ```
 """
 function Base.pairs(pws::ParamsWithStats)
-    return Iterators.flatten((pairs(pws.params), pairs(pws.stats), pairs(pws.extras)))
+    return Iterators.flatten((
+        _named_pairs(pws.params), _named_pairs(pws.stats), _named_pairs(pws.extras)
+    ))
 end
 
-function Base.isempty(pws::ParamsWithStats)
-    return (isempty(pws.params) && isempty(pws.stats) && isempty(pws.extras))
+Base.isempty(pws::ParamsWithStats) = isempty(pairs(pws))
+
+function _named_pairs(
+    x::NamedTuple{(:values, :names),<:Tuple{AbstractVector{<:Real},AbstractVector{Symbol}}}
+)
+    return Iterators.map(Pair, x.names, x.values)
 end
+_named_pairs(x) = pairs(x)
 
 #################################
 ### Unified mcmc_callback API ###

@@ -61,6 +61,10 @@ return a chain of type `T`.
 
 This function is the inverse of [`to_samples`](@ref).
 
+A chain package that reads draws of any type implements this for
+`AbstractMatrix{<:ParamsWithStats{<:NamedTuple{(:values, :names)}}}`; see the flat draws
+section of [`ParamsWithStats`](@ref).
+
 In general, it is expected that for `chains::Tchn`, `from_samples(Tchn, to_samples(Tsample,
 chains))` contains data that are equivalent to that in `chains` (although differences in
 e.g. metadata or ordering are permissible).
