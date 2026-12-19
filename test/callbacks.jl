@@ -180,6 +180,12 @@ end
 Base.pairs(params::StructuredParams) = params.data
 Base.isempty(params::StructuredParams) = isempty(params.data)
 
+struct StatefulParams
+    data::Iterators.Stateful
+end
+Base.pairs(params::StatefulParams) = params.data
+Base.isempty(params::StatefulParams) = isempty(params.data)
+
 @testset "ParamsWithStats" begin
     @testset "Constructor from NamedTuple" begin
         pws = AbstractMCMC.ParamsWithStats((a=1.0, b=2.0), (lp=-10.0,), NamedTuple())
@@ -292,6 +298,11 @@ Base.isempty(params::StructuredParams) = isempty(params.data)
 
         pws_empty = AbstractMCMC.ParamsWithStats(NamedTuple(), NamedTuple(), NamedTuple())
         @test isempty(pws_empty)
+
+        stateful = StatefulParams(Iterators.Stateful([:x => 1.0]))
+        pws_stateful = AbstractMCMC.ParamsWithStats(stateful, NamedTuple())
+        @test !isempty(pws_stateful)
+        @test !isempty(pws_stateful)
     end
 
     @testset "Stats and extras are constrained" begin

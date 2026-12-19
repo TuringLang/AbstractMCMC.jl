@@ -289,7 +289,15 @@ function Base.pairs(pws::ParamsWithStats)
     ))
 end
 
-Base.isempty(pws::ParamsWithStats) = isempty(pairs(pws))
+Base.isempty(pws::ParamsWithStats) = all(_isempty, (pws.params, pws.stats, pws.extras))
+
+# Ask each container rather than iterate its pairs, which would consume a stateful one.
+function _isempty(
+    x::NamedTuple{(:values, :names),<:Tuple{AbstractVector{<:Real},AbstractVector{Symbol}}}
+)
+    return isempty(x.values)
+end
+_isempty(x) = isempty(x)
 
 function _named_pairs(
     x::NamedTuple{(:values, :names),<:Tuple{AbstractVector{<:Real},AbstractVector{Symbol}}}
