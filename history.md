@@ -1,5 +1,9 @@
 # History
 
+## 5.19.1
+
+- `isempty(::ParamsWithStats)` no longer consumes a parameter container whose `pairs` returns a stateful iterator ([#231](https://github.com/TuringLang/AbstractMCMC.jl/pull/231)).
+
 ## 5.19.0
 
 - `ParamsWithStats` reads flat draws, whose `params`, `stats` and `extras` may each, independently, be a `(values, names)` `NamedTuple`; chain packages read `SamplingOutput` draws of any type through `to_samples(ParamsWithStats{<:NamedTuple{(:values, :names)}}, output)` ([#229](https://github.com/TuringLang/AbstractMCMC.jl/pull/229)).
