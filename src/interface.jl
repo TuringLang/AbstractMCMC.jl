@@ -55,12 +55,7 @@ function _bundle_samples(
     return samples
 end
 function _bundle_samples(
-    samples,
-    model::AbstractModel,
-    sampler::AbstractSampler,
-    state,
-    ::Type{C};
-    kwargs...,
+    samples, model::AbstractModel, sampler::AbstractSampler, state, ::Type{C}; kwargs...
 ) where {C<:AbstractChains}
     # Preserve the fallback for non-array SamplingOutput inputs without recursing.
     C <: SamplingOutput && return samples
