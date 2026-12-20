@@ -54,15 +54,16 @@ function _bundle_samples(
 )
     return samples
 end
-# Wider `samples` would catch `chain_type=SamplingOutput` with other samples and recurse.
 function _bundle_samples(
-    samples::AbstractVecOrMat,
+    samples,
     model::AbstractModel,
     sampler::AbstractSampler,
     state,
     ::Type{C};
     kwargs...,
 ) where {C<:AbstractChains}
+    # Preserve the fallback for non-array SamplingOutput inputs without recursing.
+    C <: SamplingOutput && return samples
     output = bundle_samples(samples, model, sampler, state, SamplingOutput; kwargs...)
     return convert(C, output)
 end
