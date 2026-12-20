@@ -1,5 +1,5 @@
 """
-    SamplingOutput(samples; iterations=1:size(samples, 1), sampling_stats, sampler_states)
+    SamplingOutput(samples; iterations=1:size(samples, 1), sampling_stats, sampler_states, tag=Nothing)
 
 Store a matrix of samples and their chain-level metadata.
 
@@ -16,9 +16,25 @@ Selected statistics and states describe the original runs.
 contains one saved state or `missing` per chain. Both default to `missing`; sampler states
 are retained only when sampling with `save_state=true`.
 Specialize `Base.show(io::IO, ::MIME"text/plain", ::SamplingOutput{<:MyDraw})` for custom display.
+`tag` is a type stored only as the last type parameter, so a package owning `tag` can add
+methods for outputs carrying it. Indexing, `chainscat` and `SamplingOutput(samples, source)`
+keep the tag. Spell the type of outputs carrying `MyTag`, for dispatch or `chain_type`, with
+the field bounds, since `SamplingOutput{<:Any,<:Any,<:Any,<:Any,<:Any,MyTag}` is no subtype of
+`SamplingOutput`:
+
+```julia
+SamplingOutput{T,I,S,L,A,MyTag} where {
+    T,I<:AbstractVector{<:Integer},S<:Union{SamplingStats,Missing},L,A<:AbstractMatrix{T}
+}
+```
 """
 struct SamplingOutput{
-    T,I<:AbstractVector{<:Integer},S<:Union{SamplingStats,Missing},L,A<:AbstractMatrix{T}
+    T,
+    I<:AbstractVector{<:Integer},
+    S<:Union{SamplingStats,Missing},
+    L,
+    A<:AbstractMatrix{T},
+    Tag,
 } <: AbstractChains
     samples::A
     iterations::I
@@ -26,7 +42,8 @@ struct SamplingOutput{
     sampler_states::Vector{L}
 
     function SamplingOutput(
-        samples::A;
+        samples::A,
+        ::Type{Tag};
         iterations::I=1:size(samples, 1),
         sampling_stats::Vector{S}=fill(missing, size(samples, 2)),
         sampler_states::Vector{L}=fill(missing, size(samples, 2)),
@@ -36,6 +53,7 @@ struct SamplingOutput{
         S<:Union{SamplingStats,Missing},
         L,
         A<:AbstractMatrix{T},
+        Tag,
     }
         Base.require_one_based_indexing(samples, iterations)
         length(iterations) == size(samples, 1) ||
@@ -51,8 +69,48 @@ struct SamplingOutput{
                 "one sampling-statistics and sampler-state entry is required per chain"
             ),
         )
-        return new{T,I,S,L,A}(samples, iterations, sampling_stats, sampler_states)
+        return new{T,I,S,L,A,Tag}(samples, iterations, sampling_stats, sampler_states)
     end
+end
+
+# Internal callers pass the tag positionally: a type-valued keyword is inferred as `DataType`.
+function SamplingOutput(samples::AbstractMatrix; tag::Type=Nothing, kwargs...)
+    return SamplingOutput(samples, tag; kwargs...)
+end
+
+function _tag(
+    ::Type{
+        <:SamplingOutput{
+            T,I,S,L,A,Tag
+        } where {
+            T,
+            I<:AbstractVector{<:Integer},
+            S<:Union{SamplingStats,Missing},
+            L,
+            A<:AbstractMatrix{T},
+        },
+    },
+) where {Tag}
+    return Tag
+end
+_tag(::Type{<:SamplingOutput}) = Nothing
+_tag(output::SamplingOutput) = _tag(typeof(output))
+
+"""
+    SamplingOutput(samples, source::SamplingOutput; kwargs...)
+
+Build an output of `samples` computed from `source`'s draws, such as predictions, keeping
+`source`'s `iterations` and tag. `sampling_stats` and `sampler_states` default to `missing`:
+they describe the run that produced `source`. Keywords are as for the main constructor.
+"""
+function SamplingOutput(
+    samples::AbstractMatrix,
+    source::SamplingOutput;
+    iterations=source.iterations,
+    tag=_tag(source),
+    kwargs...,
+)
+    return SamplingOutput(samples, tag; iterations, kwargs...)
 end
 
 Base.size(chain::SamplingOutput, args...) = size(chain.samples, args...)
@@ -71,7 +129,8 @@ function Base.getindex(
     rows = rows isa Integer ? (rows:rows) : copy(rows)
     columns = columns isa Integer ? (columns:columns) : copy(columns)
     return SamplingOutput(
-        view(output.samples, rows, columns);
+        view(output.samples, rows, columns),
+        output;
         iterations=output.iterations[rows],
         sampling_stats=output.sampling_stats[columns],
         sampler_states=output.sampler_states[columns],
@@ -85,7 +144,8 @@ function Base.show(io::IO, ::MIME"text/plain", output::SamplingOutput)
     times = [round(s.duration; sigdigits=3) for s in skipmissing(output.sampling_stats)]
     timing = isempty(times) ? missing : (min=minimum(times), max=maximum(times))
     chains = m == 1 ? "chain" : "chains"
-    println(io, "SamplingOutput: $m $chains, $n draws each")
+    tag = _tag(output) === Nothing ? "" : " ($(_tag(output)))"
+    println(io, "SamplingOutput$tag: $m $chains, $n draws each")
     discard_initial = isempty(output.iterations) ? missing : first(output.iterations) - 1
     thinning = if output.iterations isa AbstractRange
         Base.step(output.iterations)
@@ -133,10 +193,12 @@ chainsstack(chains::AbstractVector{<:SamplingOutput}) = chainscat(chains...)
 function chainscat(chain::SamplingOutput, chains::SamplingOutput...)
     all(c -> c.iterations == chain.iterations, chains) ||
         throw(ArgumentError("chains must have matching iteration indices"))
+    all(c -> _tag(c) === _tag(chain), chains) ||
+        throw(ArgumentError("chains must have matching tags"))
     all_chains = (chain, chains...)
     return SamplingOutput(
-        hcat(map(c -> c.samples, all_chains)...);
-        iterations=chain.iterations,
+        hcat(map(c -> c.samples, all_chains)...),
+        chain;
         sampling_stats=vcat(map(c -> c.sampling_stats, all_chains)...),
         sampler_states=vcat(map(c -> c.sampler_states, all_chains)...),
     )
@@ -146,11 +208,15 @@ function to_samples(::Type{T}, chain::SamplingOutput) where {T}
     return convert(Matrix{T}, chain.samples)
 end
 
-from_samples(::Type{SamplingOutput}, s::AbstractMatrix; kw...) = SamplingOutput(s; kw...)
+function from_samples(::Type{C}, samples::AbstractMatrix; kw...) where {C<:SamplingOutput}
+    chain = SamplingOutput(samples, _tag(C); kw...)
+    chain isa C || throw(ArgumentError("samples and metadata cannot construct $C"))
+    return chain
+end
 function from_samples(
     ::Type{C}, samples::AbstractMatrix; kw...
 ) where {T,C<:SamplingOutput{T}}
-    chain = SamplingOutput(convert(AbstractMatrix{T}, samples); kw...)
+    chain = SamplingOutput(convert(AbstractMatrix{T}, samples), _tag(C); kw...)
     chain isa C || throw(ArgumentError("samples and metadata cannot construct $C"))
     return chain
 end

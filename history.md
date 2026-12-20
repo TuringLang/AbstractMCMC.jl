@@ -1,5 +1,9 @@
 # History
 
+## 5.20.0
+
+- `SamplingOutput` carries a tag type, set with the `tag` keyword, on which a chain package can dispatch; `SamplingOutput(samples, source)` builds an output that keeps `source`'s iterations and tag, and files saved with `Serialization` under 5.19 must be loaded with 5.19 ([#232](https://github.com/TuringLang/AbstractMCMC.jl/pull/232)).
+
 ## 5.19.1
 
 - `isempty(::ParamsWithStats)` no longer consumes a parameter container whose `pairs` returns a stateful iterator ([#231](https://github.com/TuringLang/AbstractMCMC.jl/pull/231)).
