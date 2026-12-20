@@ -1,5 +1,9 @@
 # History
 
+## 5.20.1
+
+- `sample(...; chain_type=C)` with `C <: AbstractChains` now returns `convert(C, ::SamplingOutput)`; a chain type without that conversion raises a `MethodError` instead of silently returning raw draws ([#233](https://github.com/TuringLang/AbstractMCMC.jl/pull/233)).
+
 ## 5.20.0
 
 - `SamplingOutput` carries a tag type, set with the `tag` keyword, on which a chain package can dispatch; `SamplingOutput(samples, source)` builds an output that keeps `source`'s iterations and tag, and files saved with `Serialization` under 5.19 must be loaded with 5.19 ([#232](https://github.com/TuringLang/AbstractMCMC.jl/pull/232)).

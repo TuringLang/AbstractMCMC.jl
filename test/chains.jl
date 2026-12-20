@@ -12,6 +12,14 @@ struct ConvertedChain{C<:SamplingOutput} <: AbstractMCMC.AbstractChains
     chain::C
 end
 Base.convert(::Type{ConvertedChain}, chain::SamplingOutput) = ConvertedChain(chain)
+struct UnconvertedChain <: AbstractMCMC.AbstractChains end
+struct RoutedSampler <: AbstractMCMC.AbstractSampler end
+AbstractMCMC.step(rng, ::Model, ::RoutedSampler, state...; kwargs...) = nothing, nothing
+function AbstractMCMC.bundle_samples(
+    samples, ::Model, ::RoutedSampler, state, ::Type{<:SamplingOutput}; kwargs...
+)
+    return SamplingOutput(fill(0, 1, 1))
+end
 struct Tag end
 
 @testset "SamplingOutput" begin
@@ -63,10 +71,16 @@ struct Tag end
     @test converted.sampler_states == [9]
     @test only(converted.sampling_stats).duration >= 0
     @test_throws ArgumentError from_samples(typeof(converted), converted.samples)
-    for chain_type in (Any, Vector{NamedTuple}, ConvertedChain, AbstractMCMC.AbstractChains)
+    @test sample(
+        Model(), RoutedSampler(), 1; chain_type=ConvertedChain, progress=false
+    ).chain.samples == fill(0, 1, 1)
+    for chain_type in (Any, Vector{NamedTuple})
         raw = sample(Xoshiro(1), Model(), Sampler(), 3; chain_type, progress=false)
         @test raw isa Vector{<:NamedTuple}
     end
+    @test_throws MethodError sample(
+        Xoshiro(1), Model(), Sampler(), 3; chain_type=UnconvertedChain, opts...
+    )
     for draws in (matrix, view(matrix, :, :))
         chain = bundle_samples(draws, Model(), Sampler(), 9, SamplingOutput; opts...)
         @test chain.samples == matrix

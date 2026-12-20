@@ -4,9 +4,9 @@
 Concatenate multiple chains.
 
 By default, the chains are concatenated along the third dimension by calling
-`cat(c...; dims=3)`.
+`cat(c...; dims=3)`, whose result must be an `AbstractChains`.
 """
-chainscat(c::AbstractChains...) = cat(c...; dims=3)
+chainscat(c::AbstractChains...) = cat(c...; dims=3)::AbstractChains
 
 """
     chainsstack(c::AbstractVector)
@@ -27,12 +27,14 @@ Bundle all `samples` that were sampled from the `model` with the given `sampler`
 The final `state` of the `sampler` can be included in the chain. The type of the chain can
 be specified with the `chain_type` argument.
 
-For a [`SamplingOutput`](@ref) output type, the default `_bundle_samples` collects a vector
-or matrix of samples and its metadata in that representation. Chain packages can implement
-`Base.convert(::Type{MyChains}, output::SamplingOutput)` for explicit conversion after
-sampling with `chain_type=SamplingOutput`, or overload `bundle_samples` to construct their
-chain objects directly from raw samples.
-Otherwise, this method returns `samples` (or converts its entries for `Vector{T}` output).
+For a [`SamplingOutput`](@ref) output type, the default collects a vector or matrix of
+samples and its metadata. For any other `C <: AbstractChains`, it bundles them as
+`SamplingOutput` through `bundle_samples`, so sampler methods apply, and returns
+`convert(C, output)`. A chain package supports `chain_type=MyChains` by defining
+`Base.convert(::Type{MyChains}, ::SamplingOutput)`, and [`chainscat`](@ref) for multiple
+chains; without the conversion, sampling ends in a `MethodError`. For other output types,
+this method returns `samples` (or converts its entries for `Vector{T}` output). Samplers
+can overload `bundle_samples` to construct chain objects directly from raw samples.
 """
 function bundle_samples(
     samples, model::AbstractModel, sampler::AbstractSampler, state, ::Type{T}; kwargs...
@@ -51,6 +53,14 @@ function _bundle_samples(
     kwargs...,
 )
     return samples
+end
+function _bundle_samples(
+    samples, model::AbstractModel, sampler::AbstractSampler, state, ::Type{C}; kwargs...
+) where {C<:AbstractChains}
+    # Preserve the fallback for non-array SamplingOutput inputs without recursing.
+    C <: SamplingOutput && return samples
+    output = bundle_samples(samples, model, sampler, state, SamplingOutput; kwargs...)
+    return convert(C, output)
 end
 function _bundle_samples(
     samples::Vector,
