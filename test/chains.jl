@@ -13,7 +13,7 @@ struct ConvertedChain{C<:SamplingOutput} <: AbstractMCMC.AbstractChains
 end
 Base.convert(::Type{ConvertedChain}, chain::SamplingOutput) = ConvertedChain(chain)
 struct FromSamplesChain <: AbstractMCMC.AbstractChains end
-AbstractMCMC.from_samples(::Type{FromSamplesChain}, ::AbstractMatrix) = FromSamplesChain()
+AbstractMCMC.from_samples(::Type{FromSamplesChain}, ::Matrix) = FromSamplesChain()
 struct UnconvertedChain <: AbstractMCMC.AbstractChains end
 struct RoutedSampler <: AbstractMCMC.AbstractSampler end
 AbstractMCMC.step(rng, ::Model, ::RoutedSampler, state...; kwargs...) = nothing, nothing
@@ -90,6 +90,7 @@ struct Tag end
     @test sample(
         Xoshiro(1), Model(), Sampler(), 3; chain_type=FromSamplesChain, opts...
     ) isa FromSamplesChain
+    @test convert(FromSamplesChain, output[1:2, :]) isa FromSamplesChain
     for draws in (matrix, view(matrix, :, :))
         chain = bundle_samples(draws, Model(), Sampler(), 9, SamplingOutput; opts...)
         @test chain.samples == matrix

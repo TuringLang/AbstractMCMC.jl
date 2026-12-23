@@ -223,7 +223,7 @@ end
 
 function Base.convert(::Type{C}, output::SamplingOutput) where {C<:AbstractChains}
     output isa C && return output
-    C <: SamplingOutput || return from_samples(C, output.samples)
+    C <: SamplingOutput || return from_samples(C, convert(Matrix, output.samples))
     (; iterations, sampling_stats, sampler_states) = output
     return from_samples(C, output.samples; iterations, sampling_stats, sampler_states)
 end
