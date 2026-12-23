@@ -2,7 +2,7 @@
 
 ## 5.21.0
 
-- `convert(C, ::SamplingOutput)` falls back to `from_samples(C, output.samples)`, so `sample(...; chain_type=C)` works for a chain type that defines only `from_samples`; a package `convert` still wins and can keep iterations, timings and sampler states. `convert(Matrix{T}, output)` returns the draws as `T`, and `convert(Vector{T}, output)` concatenates them chain after chain ([#XXX](https://github.com/TuringLang/AbstractMCMC.jl/pull/XXX)).
+- `convert(C, ::SamplingOutput)` falls back to `from_samples(C, output.samples)`, so `sample(...; chain_type=C)` works for a chain type that defines only `from_samples`; a package `convert` still wins and can keep iterations, timings and sampler states. `convert(Matrix{T}, output)` returns the draws as `T`, and `convert(Vector{T}, output)` concatenates them chain after chain ([#234](https://github.com/TuringLang/AbstractMCMC.jl/pull/234)).
 
 ## 5.20.1
 
