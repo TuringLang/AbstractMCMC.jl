@@ -12,6 +12,8 @@ struct ConvertedChain{C<:SamplingOutput} <: AbstractMCMC.AbstractChains
     chain::C
 end
 Base.convert(::Type{ConvertedChain}, chain::SamplingOutput) = ConvertedChain(chain)
+struct FromSamplesChain <: AbstractMCMC.AbstractChains end
+AbstractMCMC.from_samples(::Type{FromSamplesChain}, ::Matrix) = FromSamplesChain()
 struct UnconvertedChain <: AbstractMCMC.AbstractChains end
 struct RoutedSampler <: AbstractMCMC.AbstractSampler end
 AbstractMCMC.step(rng, ::Model, ::RoutedSampler, state...; kwargs...) = nothing, nothing
@@ -45,8 +47,13 @@ struct Tag end
     @test indexed[begin, end] == matrix[begin, end]
     @test indexed[end, begin] == matrix[end, begin]
     @test indexed[begin:end, begin:end].samples == matrix
+    @test convert(Matrix{NamedTuple}, indexed)::Matrix{NamedTuple} == matrix
+    flat = @test_logs (:info, r"chain after chain") convert(Vector{NamedTuple}, indexed)
+    @test flat::Vector{NamedTuple} == vec(matrix)
+    @test_logs convert(Vector{NamedTuple}, chain)
     @test convert(SamplingOutput, chain) === chain
     @test convert(typeof(chain), chain) === chain
+    @test convert(AbstractMCMC.AbstractChains, chain) === chain
     @test all(ismissing, chain.sampling_stats)
     @test all(ismissing, chain.sampler_states)
     plain = sprint(show, MIME"text/plain"(), chain)
@@ -62,9 +69,8 @@ struct Tag end
     )
     @test_throws DimensionMismatch SamplingOutput(samples; sampler_states=[])
     @test_throws ArgumentError chainscat(chain, SamplingOutput(samples; iterations=2:3))
-    converted = sample(
-        Xoshiro(1), Model(), Sampler(), 3; chain_type=SamplingOutput{NamedTuple}, opts...
-    )
+    output = sample(Xoshiro(1), Model(), Sampler(), 3; chain_type=SamplingOutput, opts...)
+    converted = convert(SamplingOutput{NamedTuple}, output)
     converted = convert(ConvertedChain, converted).chain
     @test converted isa SamplingOutput{NamedTuple}
     @test converted.iterations == 3:3:9
@@ -81,6 +87,10 @@ struct Tag end
     @test_throws MethodError sample(
         Xoshiro(1), Model(), Sampler(), 3; chain_type=UnconvertedChain, opts...
     )
+    @test sample(
+        Xoshiro(1), Model(), Sampler(), 3; chain_type=FromSamplesChain, opts...
+    ) isa FromSamplesChain
+    @test convert(FromSamplesChain, output[1:2, :]) isa FromSamplesChain
     for draws in (matrix, view(matrix, :, :))
         chain = bundle_samples(draws, Model(), Sampler(), 9, SamplingOutput; opts...)
         @test chain.samples == matrix

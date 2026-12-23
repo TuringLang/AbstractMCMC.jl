@@ -31,8 +31,9 @@ For a [`SamplingOutput`](@ref) output type, the default collects a vector or mat
 samples and its metadata. For any other `C <: AbstractChains`, it bundles them as
 `SamplingOutput` through `bundle_samples`, so sampler methods apply, and returns
 `convert(C, output)`. A chain package supports `chain_type=MyChains` by defining
-`Base.convert(::Type{MyChains}, ::SamplingOutput)`, and [`chainscat`](@ref) for multiple
-chains; without the conversion, sampling ends in a `MethodError`. For other output types,
+[`from_samples`](@ref), or `Base.convert(::Type{MyChains}, ::SamplingOutput)` to keep
+iterations, timings and sampler states, and [`chainscat`](@ref) for multiple chains;
+without either, sampling ends in a `MethodError`. For other output types,
 this method returns `samples` (or converts its entries for `Vector{T}` output). Samplers
 can overload `bundle_samples` to construct chain objects directly from raw samples.
 """
