@@ -15,6 +15,8 @@ Selected statistics and states describe the original runs.
 `sampling_stats` contains one `SamplingStats` or `missing` per chain, and `sampler_states`
 contains one saved state or `missing` per chain. Both default to `missing`; sampler states
 are retained only when sampling with `save_state=true`.
+`convert(Matrix{T}, output)` returns the draws as `T`; `convert(Vector{T}, output)`
+concatenates them chain after chain.
 Specialize `Base.show(io::IO, ::MIME"text/plain", ::SamplingOutput{<:MyDraw})` for custom display.
 `tag` is a type stored only as the last type parameter, so a package owning `tag` can add
 methods for outputs carrying it. Indexing, `chainscat` and `SamplingOutput(samples, source)`
@@ -206,6 +208,24 @@ end
 
 function to_samples(::Type{T}, chain::SamplingOutput) where {T}
     return convert(Matrix{T}, chain.samples)
+end
+
+# TODO: consider folding these `convert` methods into `from_samples`/`to_samples`, which already
+# take metadata keywords and a positional `model`; `convert` cannot, as keywords do not dispatch.
+Base.convert(::Type{Matrix{T}}, output::SamplingOutput) where {T} = to_samples(T, output)
+function Base.convert(::Type{Vector{T}}, output::SamplingOutput) where {T}
+    if size(output, 2) > 1
+        @info "Flattened multiple chains into one vector, chain after chain; " *
+            "use `Matrix{$T}` to keep them separate"
+    end
+    return vec(to_samples(T, output))
+end
+
+function Base.convert(::Type{C}, output::SamplingOutput) where {C<:AbstractChains}
+    output isa C && return output
+    C <: SamplingOutput || return from_samples(C, output.samples)
+    (; iterations, sampling_stats, sampler_states) = output
+    return from_samples(C, output.samples; iterations, sampling_stats, sampler_states)
 end
 
 function from_samples(::Type{C}, samples::AbstractMatrix; kw...) where {C<:SamplingOutput}

@@ -1,5 +1,9 @@
 # History
 
+## 5.21.0
+
+- `convert(C, ::SamplingOutput)` falls back to `from_samples(C, output.samples)`, so `sample(...; chain_type=C)` works for a chain type that defines only `from_samples`; a package `convert` still wins and can keep iterations, timings and sampler states. `convert(Matrix{T}, output)` returns the draws as `T`, and `convert(Vector{T}, output)` concatenates them chain after chain ([#XXX](https://github.com/TuringLang/AbstractMCMC.jl/pull/XXX)).
+
 ## 5.20.1
 
 - `sample(...; chain_type=C)` with `C <: AbstractChains` now returns `convert(C, ::SamplingOutput)`; a chain type without that conversion raises a `MethodError` instead of silently returning raw draws ([#233](https://github.com/TuringLang/AbstractMCMC.jl/pull/233)).
