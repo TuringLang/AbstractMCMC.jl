@@ -2,7 +2,7 @@
 
 ## 5.22.0
 
-- `from_samples(C, output::SamplingOutput[, model])` is the conversion hook for sampling output; `convert(C, ::SamplingOutput)` is deprecated in favour of `from_samples`. `sample(...; chain_type=Matrix{T})` now returns an iterations × chains matrix ([#XXX](https://github.com/TuringLang/AbstractMCMC.jl/pull/XXX)).
+- `from_samples(C, output::SamplingOutput[, model])` is the conversion hook for sampling output; `convert(C, ::SamplingOutput)` is deprecated in favour of `from_samples`. `sample(...; chain_type=Matrix{T})` now returns an iterations × chains matrix ([#235](https://github.com/TuringLang/AbstractMCMC.jl/pull/235)).
 
 ## 5.21.0
 
