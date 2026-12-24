@@ -730,7 +730,7 @@ function mcmcsample(
     end
 
     # Concatenate the chains together.
-    return chainsstack(tighten_eltype(chains))
+    return chainsstack(tighten_eltype(chains), get(kwargs, :chain_type, Any))
 end
 
 function mcmcsample(
@@ -873,7 +873,7 @@ function mcmcsample(
     end
 
     # Concatenate the chains together.
-    return chainsstack(tighten_eltype(chains))
+    return chainsstack(tighten_eltype(chains), get(kwargs, :chain_type, Any))
 end
 
 function mcmcsample(
@@ -930,7 +930,7 @@ function mcmcsample(
     chains = map(sample_chain, 1:nchains, seeds, _initial_params, _initial_state)
 
     # Concatenate the chains together.
-    return chainsstack(tighten_eltype(chains))
+    return chainsstack(tighten_eltype(chains), get(kwargs, :chain_type, Any))
 end
 
 tighten_eltype(x) = x

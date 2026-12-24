@@ -53,11 +53,14 @@ abstract type AbstractModel end
 
 """
     AbstractMCMC.from_samples(::Type{T}, samples::Matrix) where {T<:AbstractChains}
+    AbstractMCMC.from_samples(::Type{C}, output::SamplingOutput[, model]) where {C}
 
 Convert a Matrix of parameter samples to an `AbstractChains` object.
 
-Methods of this function should be implemented with the signature listed above, and should
-return a chain of type `T`.
+Methods converting a `Matrix` should return a chain of type `T`.
+
+Packages define the `SamplingOutput` method to keep metadata. By default, only draws reach
+the `Matrix` method and `model` is ignored.
 
 This function is the inverse of [`to_samples`](@ref).
 
@@ -198,6 +201,7 @@ include("samplingstats.jl")
 include("logging.jl")
 include("interface.jl")
 include("chains.jl")
+include("deprecated.jl")
 include("sample.jl")
 include("stepper.jl")
 include("logdensityproblems.jl")

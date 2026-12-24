@@ -1,12 +1,38 @@
 """
     SamplingOutput(samples; iterations=1:size(samples, 1), sampling_stats, sampler_states, tag=Nothing)
 
-Store a matrix of samples and their chain-level metadata.
+Store a matrix of draws, rows as iterations and columns as chains, with each chain's
+statistics and saved state.
 
-Rows are iterations and columns are chains. Each entry holds a draw, including any
-recorded sampler statistics. The entry type is parametric: for example, a sampler can use
-a `NamedTuple` or its own type for parameters and statistics. `iterations` records the
-iteration indices before thinning.
+# Converting to a chain package
+
+Use `AbstractMCMC.from_samples(C, samplingoutput)` for an output in hand, or
+`sample(...; chain_type=C)` when sampling:
+
+```julia
+using MCMCChains
+AbstractMCMC.from_samples(MCMCChains.Chains2, samplingoutput)  # or chain_type=MCMCChains.Chains2
+AbstractMCMC.from_samples(MCMCChains.Chains, samplingoutput)
+# classic Chains; or chain_type=MCMCChains.Chains
+
+using ArviZ
+AbstractMCMC.from_samples(ArviZ.InferenceData, samplingoutput)  # or chain_type=ArviZ.InferenceData
+
+using FlexiChains, AbstractPPL
+AbstractMCMC.from_samples(FlexiChains.FlexiChain{AbstractPPL.VarName}, samplingoutput)
+# or chain_type=FlexiChains.FlexiChain{AbstractPPL.VarName}
+```
+
+`Chains2` works for any sampler and keeps iterations, timings and states. Other packages may
+convert only a subset of draw types; see their documentation. AbstractMCMC's own `sample`
+converts only `AbstractChains` and `Matrix` types; other chain types are handled by packages
+extending AbstractMCMC.
+
+# Layout
+
+Each entry holds a draw, including any recorded sampler statistics. The entry type is
+parametric: for example, a sampler can use a `NamedTuple` or its own type for parameters and
+statistics. `iterations` records the iteration indices before thinning.
 Iteration labels may be a vector; they are shared and must remain strictly increasing.
 Two-index selections wrap a sample view in `SamplingOutput` unless both are scalars.
 Selectors may be integers, ranges, integer vectors, Boolean masks, or `:`. Reversed or
@@ -15,9 +41,14 @@ Selected statistics and states describe the original runs.
 `sampling_stats` contains one `SamplingStats` or `missing` per chain, and `sampler_states`
 contains one saved state or `missing` per chain. Both default to `missing`; sampler states
 are retained only when sampling with `save_state=true`.
-`convert(Matrix{T}, output)` returns the draws as `T`; `convert(Vector{T}, output)`
+`from_samples(Matrix{T}, output)` returns the draws as `T`; `from_samples(Vector{T}, output)`
 concatenates them chain after chain.
-Specialize `Base.show(io::IO, ::MIME"text/plain", ::SamplingOutput{<:MyDraw})` for custom display.
+
+# For package authors
+
+Define `from_samples(C, output::SamplingOutput[, model])` to keep metadata in your format,
+including the two-argument method used by `sample`;
+specialize `Base.show(io::IO, ::MIME"text/plain", ::SamplingOutput{<:MyDraw})` for display.
 `tag` is a type stored only as the last type parameter, so a package owning `tag` can add
 methods for outputs carrying it. Indexing, `chainscat` and `SamplingOutput(samples, source)`
 keep the tag. Spell the type of outputs carrying `MyTag`, for dispatch or `chain_type`, with
@@ -162,7 +193,8 @@ function Base.show(io::IO, ::MIME"text/plain", output::SamplingOutput)
     println(io)
     return printstyled(
         io,
-        "For MCMC diagnostics and plotting, use FlexiChains, MCMCChains, or ArviZ.";
+        "For MCMC diagnostics and plotting, use FlexiChains, MCMCChains, or ArviZ;\n" *
+        "see `?SamplingOutput` for conversions.";
         color=:light_black,
     )
 end
@@ -210,10 +242,10 @@ function to_samples(::Type{T}, chain::SamplingOutput) where {T}
     return convert(Matrix{T}, chain.samples)
 end
 
-# TODO: consider folding these `convert` methods into `from_samples`/`to_samples`, which already
-# take metadata keywords and a positional `model`; `convert` cannot, as keywords do not dispatch.
-Base.convert(::Type{Matrix{T}}, output::SamplingOutput) where {T} = to_samples(T, output)
-function Base.convert(::Type{Vector{T}}, output::SamplingOutput) where {T}
+function from_samples(::Type{M}, output::SamplingOutput) where {M<:Matrix}
+    return convert(M, output.samples)
+end
+function from_samples(::Type{Vector{T}}, output::SamplingOutput) where {T}
     if size(output, 2) > 1
         @info "Flattened multiple chains into one vector, chain after chain; " *
             "use `Matrix{$T}` to keep them separate"
@@ -221,11 +253,15 @@ function Base.convert(::Type{Vector{T}}, output::SamplingOutput) where {T}
     return vec(to_samples(T, output))
 end
 
-function Base.convert(::Type{C}, output::SamplingOutput) where {C<:AbstractChains}
+function from_samples(::Type{C}, output::SamplingOutput) where {C}
     output isa C && return output
     C <: SamplingOutput || return from_samples(C, convert(Matrix, output.samples))
     (; iterations, sampling_stats, sampler_states) = output
     return from_samples(C, output.samples; iterations, sampling_stats, sampler_states)
+end
+
+function from_samples(::Type{C}, output::SamplingOutput, model) where {C}
+    return from_samples(C, output)
 end
 
 function from_samples(::Type{C}, samples::AbstractMatrix; kw...) where {C<:SamplingOutput}

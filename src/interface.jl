@@ -9,15 +9,18 @@ By default, the chains are concatenated along the third dimension by calling
 chainscat(c::AbstractChains...) = cat(c...; dims=3)::AbstractChains
 
 """
-    chainsstack(c::AbstractVector)
+    chainsstack(c::AbstractVector[, chain_type])
 
 Stack chains in `c`.
 
 By default, the vector of chains is returned unmodified. If `eltype(c) <: AbstractChains`,
-then `reduce(chainscat, c)` is called.
+then `reduce(chainscat, c)` is called. With `chain_type=Matrix{T}`, chains are concatenated
+horizontally; other target types use the one-argument method.
 """
 chainsstack(c) = c
 chainsstack(c::AbstractVector{<:AbstractChains}) = reduce(chainscat, c)
+chainsstack(c, ::Type) = chainsstack(c)
+chainsstack(c, ::Type{<:Matrix}) = reduce(hcat, c)
 
 """
     bundle_samples(samples, model, sampler, state, chain_type[; kwargs...])
@@ -27,15 +30,16 @@ Bundle all `samples` that were sampled from the `model` with the given `sampler`
 The final `state` of the `sampler` can be included in the chain. The type of the chain can
 be specified with the `chain_type` argument.
 
-For a [`SamplingOutput`](@ref) output type, the default collects a vector or matrix of
-samples and its metadata. For any other `C <: AbstractChains`, it bundles them as
-`SamplingOutput` through `bundle_samples`, so sampler methods apply, and returns
-`convert(C, output)`. A chain package supports `chain_type=MyChains` by defining
-[`from_samples`](@ref), or `Base.convert(::Type{MyChains}, ::SamplingOutput)` to keep
-iterations, timings and sampler states, and [`chainscat`](@ref) for multiple chains;
-without either, sampling ends in a `MethodError`. For other output types,
-this method returns `samples` (or converts its entries for `Vector{T}` output). Samplers
-can overload `bundle_samples` to construct chain objects directly from raw samples.
+For a [`SamplingOutput`](@ref) output type, the default collects samples and metadata.
+AbstractMCMC's own `sample` converts only `AbstractChains` and `Matrix` chain types via
+`from_samples(C, output)`, after bundling `output` as `SamplingOutput` so sampler methods
+apply. A chain package defines
+[`from_samples(C, output::SamplingOutput[, model])`](@ref from_samples)
+to keep metadata, or `from_samples(C, samples::Matrix)` for draws only, and
+[`chainscat`](@ref) for multiple chains; missing conversions throw a `MethodError`.
+Other chain types return raw samples unless a package extending AbstractMCMC converts
+them. For `Vector{T}`, the default converts sample entries. Samplers can overload
+`bundle_samples` to construct chain objects directly from raw samples.
 """
 function bundle_samples(
     samples, model::AbstractModel, sampler::AbstractSampler, state, ::Type{T}; kwargs...
@@ -57,11 +61,11 @@ function _bundle_samples(
 end
 function _bundle_samples(
     samples, model::AbstractModel, sampler::AbstractSampler, state, ::Type{C}; kwargs...
-) where {C<:AbstractChains}
+) where {C<:Union{AbstractChains,Matrix}}
     # Preserve the fallback for non-array SamplingOutput inputs without recursing.
     C <: SamplingOutput && return samples
     output = bundle_samples(samples, model, sampler, state, SamplingOutput; kwargs...)
-    return convert(C, output)
+    return from_samples(C, output)
 end
 function _bundle_samples(
     samples::Vector,
