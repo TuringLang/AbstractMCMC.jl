@@ -1,5 +1,6 @@
 var DOC_VERSIONS = [
   "stable",
+  "v5.22",
   "v5.21",
   "v5.20",
   "v5.19",
@@ -21,5 +22,5 @@ var DOC_VERSIONS = [
   "v5.3",
   "dev",
 ];
-var DOCUMENTER_NEWEST = "v5.21.0";
+var DOCUMENTER_NEWEST = "v5.22.0";
 var DOCUMENTER_STABLE = "stable";
